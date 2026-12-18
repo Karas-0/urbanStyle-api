@@ -113,7 +113,11 @@ export async function getProductBySlug(slug: string): Promise<ProductWithDetails
 export async function getFeaturedProducts(limit = 8): Promise<Product[]> {
   const { data, error } = await supabaseAdmin
     .from('products')
-    .select('*, category:categories(id, name, slug, gender, created_at)')
+    .select(`
+      *,
+      category:categories(id, name, slug, gender, created_at),
+      images:product_images(id, image_url, display_order, is_primary)
+    `)
     .eq('is_featured', true)
     .eq('is_available', true)
     .order('created_at', { ascending: false })
