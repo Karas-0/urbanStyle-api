@@ -1,19 +1,23 @@
 import { supabaseAdmin } from '../config/supabase';
 import type { CartItem, AddToCartDTO, UpdateCartDTO } from '../types';
 
+// Shared select — always include product images so the frontend can render them
+const CART_SELECT = `
+  *,
+  product:products(
+    id, name, slug, price, original_price, is_available,
+    category:categories(id, name, slug, gender),
+    images:product_images(id, image_url, display_order, is_primary)
+  ),
+  variant:product_variants(
+    id, size, color, stock_quantity, is_available, sku
+  )
+`;
+
 export async function getCart(session_id: string): Promise<CartItem[]> {
   const { data, error } = await supabaseAdmin
     .from('cart')
-    .select(`
-      *,
-      product:products(
-        id, name, slug, price, original_price, is_available,
-        category:categories(id, name, slug, gender)
-      ),
-      variant:product_variants(
-        id, size, color, stock_quantity, is_available, sku
-      )
-    `)
+    .select(CART_SELECT)
     .eq('session_id', session_id)
     .order('created_at', { ascending: false });
 
@@ -22,7 +26,7 @@ export async function getCart(session_id: string): Promise<CartItem[]> {
 }
 
 export async function addToCart(input: AddToCartDTO): Promise<CartItem> {
-  // Check if item already exists in cart
+  // If item already exists, increment quantity
   const { data: existing } = await supabaseAdmin
     .from('cart')
     .select('*')
@@ -31,26 +35,15 @@ export async function addToCart(input: AddToCartDTO): Promise<CartItem> {
     .single();
 
   if (existing) {
-    // Update quantity if exists
     return updateCartQuantity(existing.id, {
       quantity: existing.quantity + input.quantity,
     });
   }
 
-  // Add new item
   const { data, error } = await supabaseAdmin
     .from('cart')
     .insert(input)
-    .select(`
-      *,
-      product:products(
-        id, name, slug, price, original_price, is_available,
-        category:categories(id, name, slug, gender)
-      ),
-      variant:product_variants(
-        id, size, color, stock_quantity, is_available, sku
-      )
-    `)
+    .select(CART_SELECT)
     .single();
 
   if (error) throw new Error(error.message);
@@ -62,16 +55,7 @@ export async function updateCartQuantity(cart_id: string, input: UpdateCartDTO):
     .from('cart')
     .update(input)
     .eq('id', cart_id)
-    .select(`
-      *,
-      product:products(
-        id, name, slug, price, original_price, is_available,
-        category:categories(id, name, slug, gender)
-      ),
-      variant:product_variants(
-        id, size, color, stock_quantity, is_available, sku
-      )
-    `)
+    .select(CART_SELECT)
     .single();
 
   if (error) throw new Error(error.message);
@@ -103,6 +87,5 @@ export async function getCartItemCount(session_id: string): Promise<number> {
     .eq('session_id', session_id);
 
   if (error) throw new Error(error.message);
-  
   return data.reduce((total, item) => total + item.quantity, 0);
 }
