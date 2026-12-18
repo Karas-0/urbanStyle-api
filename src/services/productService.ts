@@ -18,7 +18,11 @@ function buildSlug(name: string): string {
 export async function getAllProducts(filters: ProductFilters = {}): Promise<Product[]> {
   let query = supabaseAdmin
     .from('products')
-    .select('*, category:categories(id, name, slug, gender, created_at)')
+    .select(`
+      *,
+      category:categories(id, name, slug, gender, created_at),
+      images:product_images(id, image_url, display_order, is_primary)
+    `)
     .order('created_at', { ascending: false });
 
   if (filters.available !== undefined) {
